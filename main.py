@@ -1,5 +1,11 @@
-# Create Your First FastAPI App
+"""EduRisk Analytics FastAPI Backend — Routing and JSON Responses."""
+
+# =============================================================================
+# 1. IMPORTS & FASTAPI APP CONFIGURATION
+#    Edit title, description, or version here to change /docs metadata.
+# =============================================================================
 from fastapi import FastAPI
+from pydantic import BaseModel, Field
 
 app = FastAPI(
     title="EduRisk Analytics API",
@@ -7,12 +13,28 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Endpoint home 
+
+# =============================================================================
+# PYDANTIC SCHEMAS (REQUEST / RESPONSE MODELS)
+#    Define and validate incoming JSON payloads here.
+# =============================================================================
+class RiskCheckRequest(BaseModel):
+    student_name: str
+    course: str
+    score: int
+    attendance: int
+    study_hours: int
+
+
+# =============================================================================
+# 2. ENDPOINT: HOME / HEALTH CHECK  ->  GET /
+#    Shows API status and lists all available routes.
+# =============================================================================
 @app.get("/")
 def home():
     return {
         "message": "EduRisk Analytics API is running",
-        "version": "Lab 08",
+        "version": "Lab 09",
         "status": "success",
         "available_endpoints": [
             "/students",
@@ -20,12 +42,43 @@ def home():
             "/students/{student_id}",
             "/courses/{course_name}",
             "/filter-students",
+            "/risk-check",
             "/docs"
         ]
     }
-
-# Add Sample Student Data
+class RiskCheckRequest(BaseModel):
+    student_name: str = Field(
+        min_length=1,
+        description="Student full name"
+    )
+    course: str = Field(
+        min_length=1,
+        description="Course name"
+    )
+    score: int = Field(
+        ge=0,
+        le=100,
+        description="Student score from 0 to 100"
+    )
+    attendance: int = Field(
+        ge=0,
+        le=100,
+        description="Attendance percentage from 0 to 100"
+    )
+    study_hours: int = Field(
+        ge=0,
+        description="Weekly study hours"
+    )
+    notes: str | None = Field(
+        default=None,
+        description="Optional note about the student"
+    )
+# =============================================================================
+# 3. SAMPLE DATASET (IN-MEMORY STUDENT LIST)
+#    Add, remove, or edit student dictionaries here.
+# =============================================================================
 students = [
+    # Student 1
     {
         "student_id": "S001",
         "student_name": "Sok Dara",
@@ -35,6 +88,7 @@ students = [
         "study_hours": 12,
         "risk_level": "Low Risk"
     },
+    # Student 2
     {
         "student_id": "S002",
         "student_name": "Chan Sophea",
@@ -44,6 +98,7 @@ students = [
         "study_hours": 8,
         "risk_level": "Medium Risk"
     },
+    # Student 3
     {
         "student_id": "S003",
         "student_name": "Vuthy",
@@ -53,6 +108,7 @@ students = [
         "study_hours": 4,
         "risk_level": "High Risk"
     },
+    # Student 4
     {
         "student_id": "S004",
         "student_name": "Malis",
@@ -62,17 +118,23 @@ students = [
         "study_hours": 15,
         "risk_level": "Low Risk"
     },
+    # Student 5
     {
         "student_id": "S005",
-        "student_name": "Rithy", 
+        "student_name": "Rithy",
         "course": "Web App",
         "score": 52,
         "attendance": 58,
         "study_hours": 5,
         "risk_level": "High Risk"
-    } 
+    }
 ]
-# students Endpoint
+
+
+# =============================================================================
+# 4. ENDPOINT: GET ALL STUDENTS  ->  GET /students
+#    Returns total student count and the full students list.
+# =============================================================================
 @app.get("/students")
 def get_students():
     return {
@@ -81,7 +143,12 @@ def get_students():
         "students": students
     }
 
-# summary Endpoint
+
+# =============================================================================
+# 5. ENDPOINT: SUMMARY METRICS  ->  GET /summary
+#    Calculates total students, average score, average attendance,
+#    and count of High Risk students.
+# =============================================================================
 @app.get("/summary")
 def get_summary():
     total_students = len(students)
@@ -99,9 +166,14 @@ def get_summary():
         "high_risk_students": high_risk_count
     }
 
-# Step 17: Ar Endpoint
+
+# =============================================================================
+# 6. ENDPOINT: FIND STUDENT BY ID (PATH PARAMETER)  ->  GET /students/{student_id}
+#    Example URL: /students/S001
+# =============================================================================
 @app.get("/students/{student_id}")
 def get_student_by_id(student_id: str):
+    # Loop through students to find an exact ID match
     for student in students:
         if student["student_id"] == student_id:
             return {
@@ -109,14 +181,20 @@ def get_student_by_id(student_id: str):
                 "student": student
             }
 
+    # Returned if no student matches student_id
     return {
         "status": "error",
         "message": "Student not found"
-    } 
+    }
 
-# Add a Course Path Parameter Endpoint
+
+# =============================================================================
+# 7. ENDPOINT: STUDENTS BY COURSE (PATH PARAMETER)  ->  GET /courses/{course_name}
+#    Example URL: /courses/Python  (case-insensitive match)
+# =============================================================================
 @app.get("/courses/{course_name}")
 def get_students_by_course(course_name: str):
+    # Filter students whose course matches course_name (ignoring upper/lowercase)
     results = [
         student for student in students
         if student["course"].lower() == course_name.lower()
@@ -129,7 +207,14 @@ def get_students_by_course(course_name: str):
         "students": results
     }
 
-# Add a Query Parameter Endpoint 
+
+# =============================================================================
+# 8. ENDPOINT: FILTER STUDENTS (QUERY PARAMETERS)  ->  GET /filter-students
+#    Example URLs:
+#      /filter-students?course=Python
+#      /filter-students?risk_level=High%20Risk
+#      /filter-students?course=Web%20App&risk_level=High%20Risk
+# =============================================================================
 @app.get("/filter-students")
 def filter_students(
     course: str | None = None,
@@ -137,12 +222,14 @@ def filter_students(
 ):
     results = students
 
+    # Optional filter 1: narrow by course if ?course=... is provided
     if course:
         results = [
             student for student in results
             if student["course"].lower() == course.lower()
         ]
 
+    # Optional filter 2: narrow by risk_level if ?risk_level=... is provided
     if risk_level:
         results = [
             student for student in results
@@ -157,4 +244,31 @@ def filter_students(
         },
         "count": len(results),
         "students": results
+    }
+@app.post("/risk-check")
+def risk_check(data: RiskCheckRequest):
+    if data.score < 60 or data.attendance < 70:
+        risk_level = "High Risk"
+        message = "Student needs urgent academic support."
+        recommendation = "Schedule advising and review attendance."
+    elif data.score < 75 or data.attendance < 80:
+        risk_level = "Medium Risk"
+        message = "Student may need additional monitoring."
+        recommendation = "Encourage study planning and follow-up."
+    else:
+        risk_level = "Low Risk"
+        message = "Student appears on track."
+        recommendation = "Continue regular monitoring."
+
+    return {
+        "status": "success",
+        "student_name": data.student_name,
+        "course": data.course,
+        "score": data.score,
+        "attendance": data.attendance,
+        "study_hours": data.study_hours,
+        "risk_level": risk_level,
+        "message": message,
+        "recommendation": recommendation,
+        "notes": data.notes
     }
