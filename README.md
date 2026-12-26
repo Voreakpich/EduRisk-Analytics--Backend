@@ -16,7 +16,10 @@ This backend provides basic API endpoints for student records and dashboard summ
 ## How to Run
 
 ```bash
-uvicorn main:app --reload
+uvicorn main:app --reload 
+
+cd D:\WAD\Web_App-backend
+.\.venv\Scripts\Activate.ps1
 ```
 
 ## Local API URL
